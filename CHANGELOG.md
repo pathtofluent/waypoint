@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0 (2026-12-20)
+French, and one set of settings per Anki profile.
+
+- **Settings now belong to the profile.** What you save in Settings is kept for the open profile only, in `settings.json` in its `waypoint` folder. A profile per language can have its own decks, language, subtitle bank and frequency list. Until a profile saves its own, it uses the shared configuration as before.
+- **After updating:** open each profile once, go to Tools > PathToFluent Waypoint > Settings, tick that profile's decks, set "Language of this profile" and save.
+- A profile that has none of the configured decks is left alone: nothing sorted, no files written. Before, it wrote a line of zeros to the daily numbers and an empty list to the hand-off folder.
+- **Hand-off file names changed.** They now carry the language: `waypoint_to_label-fr.json`, `waypoint_labels-fr.json`, `waypoint_labels-fr.imported.json`. The old names without a code are no longer written or read; an old `waypoint_to_label.json` left in the folder can be deleted. Whatever writes the answers must use the new names.
+- An answers file that names no card in the open profile is left in place and reported under Show numbers.
+- In the answers, the definition in the language being learned is now `mono`. `es` is still read.
+- **French.** "j'ai" counts as je + ai, "l'homme" as l' + homme, "dis-moi" as dis + moi, "a-t-il" as a + il. "peut-être", "aujourd'hui", "quelqu'un", "d'accord" and other compounds stay one word. A name after l' or d' is recognised. Labels go on the word itself (`avocat`, not `l'avocat`).
+- French profiles use a French list of sounds ("euh", "hein", "ben") and link to Wiktionnaire, unless you changed those settings. "je" was on the Spanish list as a laugh and was being thrown away in French.
+- Written laughter spelt with h ("haha", "hihi") is treated as a sound in every language.
+- A French profile's bank index rebuilds once on the next run. Spanish is read exactly as before.
+- New test file `tests/test_settings.py`, and `tests/check_anki_side.py`, which runs the add-on against temporary collections using Anki's own library.
+
 ## 0.7.3 (2026-11-28)
 - Labels hand-off: a sentence that sits on several cards is now listed once in `waypoint_to_label.json`. When the answer comes back, its labels, rating and definition are given to every other card with exactly the same sentence that still lacks them. A card that was answered itself, or labelled by hand, is never overridden.
 - Show numbers reports how many cards received a shared answer on the last run.
@@ -60,4 +75,7 @@
 - A name that opens a sentence shows up as an unknown word until it is named (see 0.5.0).
 - Set phrases are not yet treated as one unit.
 - The whole subtitle bank is re-indexed whenever the folder changes.
-- No automated tests for the code that runs inside Anki.
+- The Settings window has no automated test. The rest of the Anki side is covered by `tests/check_anki_side.py`.
+- Word splitting exists for French only. In Italian, Portuguese and German profiles a token such as "l'uomo" is one word.
+- French: a shortened word counted as its full form ("j'" as je) is not coloured on the card when it is the unknown word.
+- French: "l'" and "s'" are words of their own, apart from le, la, se and si.

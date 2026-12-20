@@ -7,8 +7,23 @@ Waypoint reads the answers the next time it runs and stores them in each card's 
 import json, re
 from urllib.parse import quote
 
-TO_LABEL, ANSWERS, IMPORTED, HOWTO = ("waypoint_to_label.json", "waypoint_labels.json",
-                                      "waypoint_labels.imported.json", "HOW-TO-LABEL.md")
+try:
+    from . import core
+except ImportError:                                   # run outside Anki, by the tests
+    import core
+
+HOWTO = "HOW-TO-LABEL.md"
+
+
+def file_names(language):
+    """The hand-off's files for one language. Each language has its own set, so two Anki profiles
+    can share a folder without one reading the other's answers."""
+    tag = "-" + language if language else ""
+    return {"to_label": "waypoint_to_label%s.json" % tag, "answers": "waypoint_labels%s.json" % tag,
+            "imported": "waypoint_labels%s.imported.json" % tag,
+            "unreadable": "waypoint_labels%s.unreadable.json" % tag}
+
+
 WORD = re.compile(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*")
 SENSE = re.compile(r"[a-z0-9][a-z0-9\-]{0,29}")
 LEMMA = re.compile(r"[^\W\d_]+(?:[ '’\-][^\W\d_]+){0,4}")
@@ -24,7 +39,11 @@ Waypoint tracks words by their spelling. Two things spelling can't tell it:
 1. **Names.** "Juan" or "Zaragoza" should not count as words to learn.
 2. **Second meanings.** "banco" can be a bench or a bank. Knowing one is not knowing the other.
 
-`waypoint_to_label.json` lists cards to check. For each card, read the sentence and decide:
+Each language has its own pair of files, named with the language's code: `waypoint_to_label-es.json`
+and `waypoint_labels-es.json` for Spanish, `waypoint_to_label-fr.json` and `waypoint_labels-fr.json`
+for French. The examples below are Spanish; the rules are the same for every language.
+
+`waypoint_to_label-<code>.json` lists cards to check. For each card, read the sentence and decide:
 
 - If a word is the name of a person, place, brand or title, label it `NAME`.
 - A label belongs to this card only. An ordinary word used as a nickname ("Oye, Flaco") is `NAME`
@@ -39,11 +58,14 @@ Waypoint tracks words by their spelling. Two things spelling can't tell it:
 - Check `senses` first: it lists the glosses already in use for each word. Reuse one if it fits,
   so the same meaning always gets the same label.
 - Label the exact form that appears in the sentence: `bancos` gets `bancos#bank`, not `banco#bank`.
+- French: a shortened word and the word after it are two words. In "l'avocat", label `avocat`, not
+  `l'avocat`. In "dis-moi", label `dis` or `moi`. A word listed in `unknown` as `je`, `que` or `ne`
+  may be written `j'`, `qu'` or `n'` in the sentence.
 
 ## Usefulness
 
 Also rate each sentence from 1 to 5 for how useful it is to learn, judged against the learner's
-goal. The goal is given as `goal` in `waypoint_to_label.json`.
+goal. The goal is given as `goal` in the file of cards.
 
 - **5** A complete, natural sentence the learner could plausibly say or hear in the situations the
   goal describes, and reuse widely.
@@ -67,7 +89,7 @@ word the card will teach. For that word, as it is used in this sentence, give:
   looked up. For a set phrase, the phrase's usual dictionary form.
 - `en`: a short definition in English for THIS meaning. A gloss or a few words is ideal; add a brief
   note only if the form itself needs one ("you plural, informal").
-- `es`: a short definition written in the language being learned, in plain words a learner at this
+- `mono`: a short definition written in the language being learned, in plain words a learner at this
   stage could follow, for THIS meaning. Write it yourself. Do not copy a dictionary's entry.
 
 Keep each to one or two lines, 400 characters at most, plain text with no formatting.
@@ -76,7 +98,8 @@ If a card needs only a definition, you don't need to send its labels or rating a
 
 ## Answers
 
-Write your answers to `waypoint_labels.json` in the same folder, in this shape:
+Write your answers to the file named in `answers_file` (for French, `waypoint_labels-fr.json`), in the
+same folder, in this shape:
 
 ```json
 {
@@ -91,18 +114,19 @@ Write your answers to `waypoint_labels.json` in the same folder, in this shape:
   "definitions": {
     "1700000000001": {"word": "banco", "lemma": "banco",
                       "en": "bank (where money is kept)",
-                      "es": "Lugar donde la gente guarda su dinero y pide préstamos."}
+                      "mono": "Lugar donde la gente guarda su dinero y pide préstamos."}
   }
 }
 ```
 
-- The keys are the card `id` values from `waypoint_to_label.json`, as text.
+- The keys are the card `id` values from the file of cards, as text.
 - Include every card you checked in `labels`. Use `{}` when nothing needs a label; that tells
   Waypoint the card has been looked at, so it is not sent again.
 - `usefulness` is a whole number from 1 to 5 per card. Leave a card out if you can't judge it.
 - `definitions` holds the cards whose `needs` includes `"definition"`.
 - A card whose `needs` is only `["definition"]` has been labelled already: leave it out of `labels`.
-- Do not change `waypoint_to_label.json`. Waypoint rewrites it each time it runs.
+- Do not change the file of cards. Waypoint rewrites it each time it runs.
+- Never put one language's answers in another language's file.
 - A sentence that sits on several cards is listed once. Waypoint gives your answer to the others.
 - Card ids change when a deck is imported again. If you reuse an earlier answer for a sentence you
   have seen before, match it by the sentence's exact text, never by any part of the id.
@@ -112,18 +136,28 @@ two forms above.
 """
 
 
-def words_of(sentence):
-    return {m.group().lower() for m in WORD.finditer(sentence or "")}
+def _pieces(text, lang=None):
+    """The words of a text as written, lower-case, split the way the language splits them.
+    A shortened form ("l'", "j'") is not a word anyone labels, so it is left out."""
+    out = []
+    for m in WORD.finditer(text or ""):
+        for surface, fixed in core.split_token(m.group(), lang):
+            if not fixed:
+                out.append(surface.lower())
+    return out
 
 
-def add_names(existing, selection, sentence):
+def words_of(sentence, lang=None):
+    return {m.group().lower() for m in WORD.finditer(sentence or "")} | set(_pieces(sentence, lang))
+
+
+def add_names(existing, selection, sentence, lang=None):
     """Mark the selected words as names on one card. existing: the card's Labels field as stored
     ('a=a#x; b=NAME'). Only words present in the sentence count.
     Returns (new field text, the words marked)."""
-    present = words_of(sentence)
+    present = words_of(sentence, lang)
     picked = []
-    for m in WORD.finditer(selection or ""):
-        w = m.group().lower()
+    for w in _pieces(selection, lang):
         if w in present and w not in picked:
             picked.append(w)
     parts = {}
@@ -150,14 +184,14 @@ def senses_in_use(label_maps):
     return {w: sorted(g) for w, g in sorted(out.items())}
 
 
-def build_export(cards, senses, language, limit, goal=DEFAULT_GOAL):
+def build_export(cards, senses, language, limit, goal=DEFAULT_GOAL, answers_file=None):
     """cards: dicts with id, sentence, unknown (list of words), in priority order."""
     waiting = len(cards)
     batch = [{"id": str(c["id"]), "sentence": c["sentence"], "unknown": list(c.get("unknown") or []),
               "needs": list(c.get("needs") or ["labels"])}
              for c in cards[:max(0, int(limit))]]
     return {"version": 1, "language": language, "instructions": "See %s in this folder." % HOWTO,
-            "answers_file": ANSWERS, "goal": goal or DEFAULT_GOAL, "waiting_in_total": waiting, "cards": batch, "senses": senses}
+            "answers_file": answers_file or file_names(language)["answers"], "goal": goal or DEFAULT_GOAL, "waiting_in_total": waiting, "cards": batch, "senses": senses}
 
 
 def one_per_sentence(cards):
@@ -216,7 +250,7 @@ def clean_label(word, value, sentence_words):
     return None
 
 
-def parse_answers(data, sentences):
+def parse_answers(data, sentences, lang=None):
     """data: the parsed answers file. sentences: {card id (int): sentence}.
     Returns ({card id: 'a=a#x; b=NAME' or ''}, number of labels rejected, number of unknown card ids)."""
     out, rejected, strangers = {}, 0, 0
@@ -232,7 +266,7 @@ def parse_answers(data, sentences):
         if cid not in sentences:
             strangers += 1
             continue
-        present, parts = words_of(sentences[cid]), []
+        present, parts = words_of(sentences[cid], lang), []
         for word, value in sorted((labels or {}).items()) if isinstance(labels, dict) else []:
             good = clean_label(word, value, present)
             if good is None:
@@ -279,10 +313,11 @@ def _clean_text(value):
     return value if 0 < len(value) <= MAX_DEFINITION and "<" not in value and ">" not in value else None
 
 
-def parse_definitions(data, targets):
-    """targets: {card id: the card's single unknown word}. Returns ({card id: {word, lemma, en, es}}, rejected).
+def parse_definitions(data, targets, lang=None):
+    """targets: {card id: the card's single unknown word}. Returns ({card id: {word, lemma, en, mono}}, rejected).
     A definition is kept only if it is for that card's unknown word, has a usable lemma, and gives at
-    least one of en / es as plain text of reasonable length."""
+    least one of en / mono as plain text of reasonable length. The definition in the language being
+    learned is read from `mono`; the language's own code, and `es` from before 0.8.0, are accepted too."""
     out, rejected = {}, 0
     table = data.get("definitions") if isinstance(data, dict) else None
     if not isinstance(table, dict):
@@ -299,13 +334,14 @@ def parse_definitions(data, targets):
         word = entry.get("word")
         lemma = entry.get("lemma")
         lemma = re.sub(r"\s+", " ", lemma).strip().lower() if isinstance(lemma, str) else ""
-        en, es = _clean_text(entry.get("en")), _clean_text(entry.get("es"))
+        raw = next((entry[k] for k in ("mono", lang, "es") if k and k != "en" and entry.get(k) is not None), None)
+        en, mono = _clean_text(entry.get("en")), _clean_text(raw)
         if not isinstance(word, str) or base_word(word) != base_word(targets[cid]) or not base_word(word) \
-                or not LEMMA.fullmatch(lemma) or len(lemma) > 60 or not (en or es) \
-                or (entry.get("en") is not None and en is None) or (entry.get("es") is not None and es is None):
+                or not LEMMA.fullmatch(lemma) or len(lemma) > 60 or not (en or mono) \
+                or (entry.get("en") is not None and en is None) or (raw is not None and mono is None):
             rejected += 1
             continue
-        out[cid] = {"word": base_word(word), "lemma": lemma, "en": en or "", "es": es or ""}
+        out[cid] = {"word": base_word(word), "lemma": lemma, "en": en or "", "mono": mono or ""}
     return out, rejected
 
 

@@ -4,7 +4,7 @@ status: testing
 owner: PathToFluent
 type: Anki add-on
 created: 2026-11-21
-updated: 2026-11-21
+updated: 2026-12-20
 ---
 
 # Waypoint
@@ -64,6 +64,15 @@ When I study sentence cards made from Spanish TV subtitles, the next card should
 41. Sounds listed in the `filler_words` setting ("mm", "uh", "eh"), in any drawn-out spelling, and written laughter are not words: they are never unknown, never learned, and count as one placeholder in the subtitle bank.
 42. A new card with no words to learn at all (only sounds, names or numbers) is cleared.
 43. In the hand-off, a sentence that sits on several cards is listed once. Its answer (labels, rating, definition) is given to every other card with exactly the same sentence that still lacks that part. A card answered itself, or labelled by hand, is never overridden.
+44. Settings saved from the Settings window belong to the Anki profile that was open, and are kept in `settings.json` in that profile's `waypoint` folder. They win over the add-on's shared configuration. A profile that has never saved uses the shared configuration, as before.
+45. If none of the decks named in the settings exist in the open profile, Waypoint does nothing there: no sorting, no hand-off files, no daily numbers. Run from the menu it says so; run automatically it stays silent.
+46. A profile has one language. The hand-off files carry its code: `waypoint_to_label-fr.json`, `waypoint_labels-fr.json`, `waypoint_labels-fr.imported.json`. Profiles in different languages can share one hand-off folder and one daily numbers file.
+47. An answers file that names no card in the open profile is left where it is and reported, never set aside.
+48. In a French profile a shortened word and the word after it are two words: "j'ai" is je + ai, "l'homme" is l' + homme. A shortened form whose full form is certain counts as that word (j' je, n' ne, d' de, c' ce, m' me, t' te, qu' que, and jusqu', lorsqu', puisqu', quoiqu', quelqu', presqu'). l' and s' are kept as written, since each stands for two words.
+49. In a French profile, pronouns hyphened to a verb are separate words: "dis-moi" is dis + moi, "est-ce" is est + ce. The t of "a-t-il" is dropped. Any other hyphened word is one word ("peut-être", "après-midi", "là-bas"), as are "aujourd'hui", "quelqu'un", "c'est-à-dire", "rendez-vous", "d'accord", "d'abord" and "d'ailleurs".
+50. A capitalised word straight after a shortened form is a name even at the start of a sentence ("L'Italie").
+51. The sound list and the dictionary follow the profile's language while they are left at their built-in values: a French profile gets French sounds ("euh", "hein", "ben"; "je" is a word) and a link to Wiktionnaire. A list or dictionary changed by hand is kept.
+52. In the answers, the definition in the language being learned is given as `mono`. The language's own code and `es` (the name before 0.8.0) are still read.
 
 ## 4. Examples
 Known words: no, lo, sé, vamos, a, la, casa. Learning words: quiero, ir.
@@ -80,12 +89,22 @@ Known words: no, lo, sé, vamos, a, la, casa. Learning words: quiero, ir.
 | 8 | "Vamos al banco." with label `banco=banco#bank` | Held. Two unknowns: al, and banco in the "bank" sense. |
 | 9 | A card I suspended by hand | Untouched. |
 
+French profile. Known words: je, ai, une, maison, il, est, là, ce, le, chat.
+
+| # | Given (new card) | Expected |
+|---|------------------|----------|
+| 10 | "Qu'est-ce que c'est ?" | Ready. Unknown word: que. |
+| 11 | "Je mange." | Ready. Unknown word: mange (je is known through "J'ai"). |
+| 12 | "L'avocat est là." | Held. Two unknowns: l' and avocat. |
+| 13 | "Euh... hein ? Ha ha ha !" | Cleared. Sounds only. |
+| 14 | Spanish profile opened while the settings name only French decks | Nothing sorted, nothing written. |
+
 ## 5. Not doing
 - No dictionary forms or conjugation grouping.
 - No changes to source decks.
 - No deleting cards.
 - No calls to an AI service from inside the add-on.
-- French, until Spanish works.
+- Splitting words in languages other than French. German, Italian and Portuguese profiles read a token as one word.
 
 ## 6. Inputs and outputs
 - **Reads:** cards in the source decks; SubDeck cards (Sentence, Labels fields); a frequency list file; a folder of subtitle files (.srt, .vtt, .ass, .txt).
@@ -117,6 +136,13 @@ Known words: no, lo, sé, vamos, a, la, casa. Learning words: quiero, ir.
 | Never overwrite a bank file, even when the source copy has changed | Safe to point at the same folder repeatedly; a changed file can be replaced by hand |
 | Filler sounds are a list in the settings, not built in | "ja" and "um" are sounds in Spanish and real words in German and Portuguese. The default suits Spanish |
 | A name is marked per card; nothing is added to `names.txt` automatically | Many names are also ordinary words ("Río", a nickname like "Flaco"). A list that applies everywhere would hide the real word on every other card |
+| One Anki profile per language; settings belong to the profile | The owner studies French and Spanish on alternating days, each in its own profile. Anki keeps one configuration per add-on for all profiles, so the French decks were being applied to the Spanish profile, which wrote zeros |
+| Settings live in a file in the profile's `waypoint` folder, not in the collection | Readable, survives an add-on update, and nothing is added to what syncs |
+| Hand-off files are named per language rather than keyed inside one file | Two profiles never open at once, so whichever ran last used to overwrite the other's list and could swallow its answers |
+| French: certain shortened forms count as the full word; l' and s' stay as written | "j'" is always "je". "l'" is le or la and "s'" is se or si; guessing would mark the wrong word known |
+| French: only pronouns after a verb are split at a hyphen | That hyphen is grammar, not spelling. Everything else hyphened is a dictionary word |
+| French dictionary link is Wiktionnaire | Its address takes the word as typed, accents included. Changeable in the config |
+| Sound list and dictionary follow the language only while untouched | A list someone edited is theirs. "je" in the Spanish list would otherwise delete the French word for "I" |
 | Drop sentences and chunks that occur once from the bank index | They carry no signal and are most of the size |
 
 ## 9. Open questions
@@ -134,7 +160,8 @@ Known words: no, lo, sé, vamos, a, la, casa. Learning words: quiero, ir.
 - [ ] **Stage 3:** First run in real Anki with the Assimil deck and one imported episode. Fix what breaks.
 - [x] **Stage 4:** The labels hand-off through a chosen folder (the add-on's side).
 - [ ] **Stage 5:** "New meaning" button on the card for manual override.
-- [ ] **Later:** set phrases treated as one unit; French; optional direct API labelling; choosing a card for a word, and moving cards from a staging deck to the main deck (see Open questions).
+- [x] **Stage 6:** French, and settings per Anki profile (rules 44-52).
+- [ ] **Later:** set phrases treated as one unit; optional direct API labelling; choosing a card for a word, and moving cards from a staging deck to the main deck (see Open questions).
 
 ## 11. How to check it works
 - Tested: the scoring core, against the examples in section 4, on a small made-up frequency list and subtitle bank.
@@ -151,6 +178,7 @@ Known words: no, lo, sé, vamos, a, la, casa. Learning words: quiero, ir.
 - When done, update: status, the stage checkboxes, "Decisions made", and the log.
 
 ## 13. Log
+- 2026-12-20: 0.8.0. Stage 6: settings per profile, hand-off files per language, French word splitting, French sounds and dictionary (rules 44-52). Tested: the counting and file handling; the Anki side against temporary collections made with Anki's own library, French and Spanish sharing one hand-off folder (examples 10-14 pass). Not tested: the Settings window, and anything in the owner's real profiles.
 - 2026-11-28: Two ideas recorded for later: choosing a card for a word so the others teaching it are retired, and moving cards from a staging deck to the main deck. Not specced or built.
 - 2026-11-28: 0.7.3. Repeated sentences sent once and the answer shared (rule 43). Choosing and sharing tested; reading the notes and writing to them inside Anki untested.
 - 2026-11-27: 0.7.2. Filler sounds (rules 41-42) and the match-by-text rule for reused answers. Counting tested; the new setting inside Anki untested. 0.7.1's right-click name confirmed working by the owner.

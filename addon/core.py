@@ -41,7 +41,8 @@ def parse_labels(text):
     return out
 
 
-LAUGH = re.compile(r"a?(?:ja){2,}j?|(?:je){2,}j?|(?:ji){2,}j?|(?:jo){2,}j?|(?:ju){2,}j?")
+LAUGH = re.compile(r"a?(?:ja){2,}j?|(?:je){2,}j?|(?:ji){2,}j?|(?:jo){2,}j?|(?:ju){2,}j?"
+                   r"|a?(?:ha){2,}h?|(?:he){2,}h?|(?:hé){2,}|(?:hi){2,}h?|(?:ho){2,}h?")
 
 
 def _squash(word):
@@ -61,26 +62,80 @@ def is_filler(low, fillers):
     return (short in fillers and (len(short) > 1 or len(low) > 1)) or bool(LAUGH.fullmatch(low))
 
 
-def keys(sentence, freq=None, labels=None, names=None, fillers=None):
+# ── French: one written token can hold several words ───────────────────────
+# "j'ai" is je + ai, "dis-moi" is dis + moi, "a-t-il" is a + il. "aujourd'hui" and "peut-être" are one word each.
+FR_ELIDED = {"j": "je", "n": "ne", "d": "de", "c": "ce", "ç": "ce", "m": "me", "t": "te", "qu": "que",
+             "l": "l'", "s": "s'",                        # le or la, se or si: can't be told apart, kept as written
+             "jusqu": "jusque", "lorsqu": "lorsque", "puisqu": "puisque", "quoiqu": "quoique",
+             "quelqu": "quelque", "presqu": "presque"}
+FR_AFTER_VERB = frozenset("je tu il elle on nous vous ils elles moi toi le la les lui leur y en ce".split())
+FR_WHOLE = frozenset(["aujourd'hui", "quelqu'un", "quelqu'une", "c'est-à-dire", "presqu'île", "rendez-vous",
+                      "d'accord", "d'abord", "d'ailleurs"])
+
+
+def _fr_follows_verb(low):
+    head, sep, tail = low.partition("'")
+    return low in FR_AFTER_VERB or low == "t" or (bool(sep) and head in ("m", "t", "l") and tail in ("en", "y"))
+
+
+def _fr_split(surface):
+    text = surface.replace("’", "'")
+    if text.lower() in FR_WHOLE or not ("'" in text or "-" in text):
+        return [(text, None)]
+    parts = text.split("-")
+    if len(parts) > 1 and not all(_fr_follows_verb(p.lower()) for p in parts[1:]):
+        parts = [text]                                   # a compound ("peut-être", "après-midi"): one word
+    out = []
+    for i, part in enumerate(parts):
+        if i and part.lower() == "t":                    # the t of "a-t-il" is only there for the sound
+            continue
+        head, sep, tail = part.partition("'")
+        if sep and tail and "'" not in tail and head.lower() in FR_ELIDED:
+            out.append((head + "'", FR_ELIDED[head.lower()]))
+            out.append((tail, None))
+        else:
+            out.append((part, None))
+    return out
+
+
+SPLITTERS = {"fr": _fr_split}
+
+
+def split_token(surface, lang=None):
+    """One written token -> [(piece as written, its word key or None)]. A key is given only for a shortened
+    form whose full form is certain ("j'" is "je"); None means the piece is judged like any other word.
+    Languages without a rule here give the token back whole."""
+    fn = SPLITTERS.get(lang)
+    return fn(surface) if fn else [(surface, None)]
+
+
+def keys(sentence, freq=None, labels=None, names=None, fillers=None, lang=None):
     """Sentence -> list of word keys. Names, numbers and filler sounds become placeholders; labels override."""
     out, pos, labels = [], 0, labels or {}
     for m in WORD.finditer(sentence):
-        gap, surface = sentence[pos:m.start()], m.group()
-        pos, low = m.end(), m.group().lower()
+        gap, whole = sentence[pos:m.start()], m.group()
+        pos = m.end()
         at_start = not out or bool(re.search(r"[.!?¿¡…:]|(^|\s)[-–—]\s*$", gap))
-        if low in labels:
-            out.append(labels[low])
-        elif names and low in names:
-            out.append(NAME)
-        elif surface[0].isdigit():
-            out.append(NUM)
-        elif is_filler(low, fillers):
-            out.append(FILLER)
-        elif surface[0].isupper() and not (surface.isupper() and len(surface) > 1) and not at_start:
-            out.append(NAME)       # capitalised mid-sentence. A capital that opens a sentence proves nothing,
+        if whole.lower() in labels:                       # a label for the token as written wins outright
+            out.append(labels[whole.lower()])
+            continue
+        for i, (surface, fixed) in enumerate(split_token(whole, lang)):
+            low = surface.lower()
+            if low in labels:
+                out.append(labels[low])
+            elif fixed:
+                out.append(fixed)
+            elif names and low in names:
+                out.append(NAME)
+            elif surface[0].isdigit():
+                out.append(NUM)
+            elif is_filler(low, fillers):
+                out.append(FILLER)
+            elif surface[0].isupper() and not (surface.isupper() and len(surface) > 1) and (i or not at_start):
+                out.append(NAME)   # capitalised mid-sentence. A capital that opens a sentence proves nothing,
                                    # so an opening name counts as a word until names.txt or a label says otherwise.
-        else:
-            out.append(low)
+            else:
+                out.append(low)
     return out
 
 
@@ -168,8 +223,8 @@ class Bank:
         self.sig, self.files, self.total = "", 0, 0
         self.words, self.sents, self.bi, self.tri = Counter(), Counter(), Counter(), Counter()
 
-    def add(self, sentence, freq=None, names=None, fillers=None):
-        ks = keys(sentence, freq, None, names, fillers)
+    def add(self, sentence, freq=None, names=None, fillers=None, lang=None):
+        ks = keys(sentence, freq, None, names, fillers, lang)
         if not ks:
             return
         self.total += 1
@@ -184,9 +239,9 @@ class Bank:
         self.mx = {n: max(getattr(self, n).values(), default=0) for n in ("words", "sents", "bi", "tri")}
 
     @classmethod
-    def build(cls, folder, freq=None, tick=None, names=None, fillers=None):
+    def build(cls, folder, freq=None, tick=None, names=None, fillers=None, lang=None):
         b = cls()
-        b.sig = cls.signature(folder, names, fillers)
+        b.sig = cls.signature(folder, names, fillers, lang)
         for root, _, files in sorted(os.walk(folder)):
             for f in sorted(files):
                 if f.lower().endswith(SUB_EXT):
@@ -195,31 +250,34 @@ class Bank:
                         tick(b.files, f)
                     try:
                         for line in read_lines(os.path.join(root, f)):
-                            b.add(line, freq, names, fillers)
+                            b.add(line, freq, names, fillers, lang)
                     except OSError:
                         pass
         b.finish()
         return b
 
     @staticmethod
-    def signature(folder, names=None, fillers=None):
+    def signature(folder, names=None, fillers=None, lang=None):
         # INDEX_VERSION changes whenever the way sentences are read changes, so old indexes are rebuilt.
-        return "%s%s-v%d" % (folder_signature(folder),
-                             hashlib.sha1(("|".join(sorted(names or ())) + "#" + "|".join(sorted(fillers or ())))
-                                          .encode()).hexdigest()[:8], INDEX_VERSION)
+        # A language with its own word-splitting rule is part of the signature; the others read as before.
+        return "%s%s-v%d%s" % (folder_signature(folder),
+                               hashlib.sha1(("|".join(sorted(names or ())) + "#" + "|".join(sorted(fillers or ())))
+                                            .encode()).hexdigest()[:8], INDEX_VERSION,
+                               "-" + lang if lang in SPLITTERS else "")
 
     @classmethod
-    def load_or_build(cls, folder, index_path, freq=None, force=False, tick=None, names=None, fillers=None):
+    def load_or_build(cls, folder, index_path, freq=None, force=False, tick=None, names=None, fillers=None,
+                      lang=None):
         if not folder or not os.path.isdir(folder):
             return None
         if not force and os.path.exists(index_path):
             try:
                 b = pickle.load(open(index_path, "rb"))
-                if b.sig == cls.signature(folder, names, fillers):
+                if b.sig == cls.signature(folder, names, fillers, lang):
                     return b
             except Exception:
                 pass
-        b = cls.build(folder, freq, tick, names, fillers)
+        b = cls.build(folder, freq, tick, names, fillers, lang)
         pickle.dump(b, open(index_path, "wb"), protocol=4)
         return b
 
@@ -244,10 +302,10 @@ def analyse(cards, conf, freq=None, bank=None, names=None):
     ivl (days), suspended, held, cleared, known_manual, learn_now.
     The cards are the source of truth: known and learning words are worked out from them on every run.
     Returns the plan for the managed cards."""
-    freq, fillers = freq or {}, filler_set(conf.get("filler_words"))
+    freq, fillers, lang = freq or {}, filler_set(conf.get("filler_words")), conf.get("bank_language")
     known, learning, seen, known_sents, parsed = set(), set(), set(), set(), {}
     for c in cards:
-        ks = keys(plain(c["sentence"]), freq, parse_labels(c.get("labels", "")), names, fillers)
+        ks = keys(plain(c["sentence"]), freq, parse_labels(c.get("labels", "")), names, fillers, lang)
         parsed[c["cid"]] = ks
         need = conf["source_known_interval_days"] if c["role"] == "source" else conf["known_interval_days"]
         if c.get("known_manual") or (c["type"] == 2 and c["ivl"] >= need):

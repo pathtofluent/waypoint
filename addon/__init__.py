@@ -23,9 +23,9 @@ from aqt import dialogs, gui_hooks, mw
 from aqt.qt import *
 from aqt.utils import askUser, openFolder, showInfo, showWarning, tooltip
 
-from . import core, daily, gather, labels, layout
+from . import core, daily, gather, labels, layout, settings
 
-VERSION = "0.7.2"
+VERSION = "0.8.0"
 HELD, CLEARED, KNOWN, LEARN_NOW = "waypoint_held", "waypoint_cleared", "waypoint_known", "waypoint_learn_now"
 LABELLED = "waypoint_labelled"
 MODE_BI, MODE_MONO = "waypoint_bilingual", "waypoint_monolingual"   # which definition a card shows
@@ -71,10 +71,17 @@ DEFAULTS = {
 _cache = {}
 
 
+def profile_settings_path():
+    return os.path.join(data_dir(), settings.PROFILE_FILE)
+
+
 def cfg():
-    conf = dict(DEFAULTS)
-    conf.update(mw.addonManager.getConfig(__name__) or {})
-    return conf
+    """Built-in defaults, the add-on's shared configuration, then what this profile saved in Settings."""
+    try:
+        own = settings.load(profile_settings_path())
+    except Exception:                                 # no profile open yet
+        own = {}
+    return settings.merged(DEFAULTS, mw.addonManager.getConfig(__name__) or {}, own)
 
 
 FOLDERS = ("subtitle-bank", "frequency-list", "lists")
@@ -169,7 +176,7 @@ def get_bank(conf, freq, force=False, names=None):
     folder = bank_folder(conf)
     tick = lambda n, name: mw.progress.update(label="Indexing subtitles: %d files\n%s" % (n, name[:60]))
     return core.Bank.load_or_build(folder, os.path.join(data_dir(), "bank_index.pkl"), freq, force, tick, names,
-                                   core.filler_set(conf.get("filler_words")))
+                                   core.filler_set(conf.get("filler_words")), conf.get("bank_language"))
 
 
 def rows(card_ids):
@@ -284,16 +291,17 @@ def sorted_notes(conf):
 
 def import_labels(conf):
     """Read the answers file if there is one, store the valid labels on their cards, set the file aside."""
-    folder = labels_dir(conf)
-    path = os.path.join(folder, labels.ANSWERS) if folder else ""
+    folder, lang = labels_dir(conf), conf["bank_language"]
+    files = labels.file_names(lang)
+    path = os.path.join(folder, files["answers"]) if folder else ""
     if not path or not os.path.isfile(path):
         return {}
     try:
         data = labels.load_answers(path)
     except Exception as e:
-        os.replace(path, os.path.join(folder, "waypoint_labels.unreadable.json"))
-        return {"labels_error": "The answers file couldn't be read (%s). It was renamed to "
-                                "waypoint_labels.unreadable.json." % type(e).__name__}
+        os.replace(path, os.path.join(folder, files["unreadable"]))
+        return {"labels_error": "The answers file couldn't be read (%s). It was renamed to %s."
+                                % (type(e).__name__, files["unreadable"])}
     shared = 0
     try:                                             # the same sentence on other cards gets the same answer
         sentences_all, wants = sorted_notes(conf)
@@ -319,9 +327,11 @@ def import_labels(conf):
             if len(words) == 1 and None not in (field_ord(note.mid, conf["definition_field"]),
                                                 field_ord(note.mid, conf["definition_mono_field"])):
                 targets[int(key)] = words[0]
-    parsed, rejected, strangers = labels.parse_answers(data, sentences)
+    if keys and not sentences:                       # another profile's answers: leave them for that profile
+        return {"labels_error": "%s names no card in this profile, so it was left where it is." % files["answers"]}
+    parsed, rejected, strangers = labels.parse_answers(data, sentences, lang)
     ratings, bad_ratings = labels.parse_usefulness(data, set(sentences))
-    defs, bad_defs = labels.parse_definitions(data, targets)
+    defs, bad_defs = labels.parse_definitions(data, targets, lang)
     for nid in set(parsed) | set(ratings) | set(defs):
         note = notes[nid]
         if parsed.get(nid):
@@ -331,7 +341,7 @@ def import_labels(conf):
             marker = html.escape(d["word"], quote=True)
             wrap = lambda text: '<span data-word="%s">%s</span>' % (marker, html.escape(text)) if text else ""
             note.fields[field_ord(note.mid, conf["definition_field"])] = wrap(d["en"])
-            note.fields[field_ord(note.mid, conf["definition_mono_field"])] = wrap(d["es"])
+            note.fields[field_ord(note.mid, conf["definition_mono_field"])] = wrap(d["mono"])
             for name, value in ((conf["lemma_field"], html.escape(d["lemma"])),
                                 (conf["dictionary_field"], labels.dictionary_link(
                                     conf["dictionary_url"], conf["dictionary_name"], d["lemma"]))):
@@ -345,7 +355,7 @@ def import_labels(conf):
         if nid in parsed:
             note.add_tag(LABELLED)
         mw.col.update_note(note)
-    os.replace(path, os.path.join(folder, labels.IMPORTED))
+    os.replace(path, os.path.join(folder, files["imported"]))
     return {"labels_imported": len(set(parsed) | set(ratings) | set(defs)), "labels_rated": len(ratings),
             "labels_defined": len(defs), "labels_rejected": rejected + bad_ratings + bad_defs,
             "labels_unknown_cards": strangers, "labels_shared": shared}
@@ -380,10 +390,11 @@ def export_labels(conf, cards, plan):
                      else (1, len(unknown_of(c)), c["cid"]))
     ordered = labels.one_per_sentence([dict(c, sentence=core.plain(c["sentence"])) for c in ordered])
     senses = labels.senses_in_use(core.parse_labels(c["labels"]) for c in cards if c.get("labels"))
+    files = labels.file_names(conf["bank_language"])
     doc = labels.build_export([{"id": c["nid"], "sentence": core.plain(c["sentence"]), "unknown": unknown_of(c),
                                 "needs": c["needs"]} for c in ordered], senses, conf["bank_language"], conf["labels_batch_size"],
-                              conf["usefulness_goal"] or labels.DEFAULT_GOAL)
-    with open(os.path.join(folder, labels.TO_LABEL), "w", encoding="utf-8") as f:
+                              conf["usefulness_goal"] or labels.DEFAULT_GOAL, files["answers"])
+    with open(os.path.join(folder, files["to_label"]), "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     howto = os.path.join(folder, labels.HOWTO)
     if not os.path.isfile(howto) or open(howto, encoding="utf-8").read() != labels.HOWTO_TEXT:
@@ -448,6 +459,13 @@ def reconcile(silent=False, rebuild=False):
     if not conf["managed_decks"] and not conf["source_decks"]:
         if not silent:
             showInfo("Waypoint isn't set up yet. Choose your decks in Tools > Waypoint > Settings.")
+        return
+    if not settings.decks_here(conf, [d.name for d in mw.col.decks.all_names_and_ids()]):
+        # The decks in the settings belong to another profile. Do nothing here: no sorting, no files written.
+        if not silent:
+            showInfo("None of the decks in Waypoint's settings exist in this profile.\n\n"
+                     "Settings are now kept for each Anki profile. Choose this profile's decks and language "
+                     "in Tools > PathToFluent Waypoint > Settings.")
         return
     mw.progress.start(immediate=True, label="Waypoint: reading cards...")
     try:
@@ -549,6 +567,9 @@ class Settings(QDialog):
         conf = cfg()
         decks = sorted(d.name for d in mw.col.decks.all_names_and_ids())
         lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("<small>These settings are kept for this Anki profile only: <b>%s</b>. "
+                             "Each profile has its own decks, language and files.</small>"
+                             % html.escape(mw.pm.name or "")))
 
         cols = QHBoxLayout()
         self.source = self.deck_list(decks, set(conf["source_decks"]))
@@ -599,7 +620,7 @@ class Settings(QDialog):
         for code, name in sorted(gather.LANGUAGES.items(), key=lambda x: x[1]):
             self.language.addItem(name, code)
         self.language.setCurrentIndex(max(0, self.language.findData(conf["bank_language"])))
-        form.addRow("Language of the subtitle bank", self.language)
+        form.addRow("Language of this profile", self.language)
 
         self.days, self.source_days = QSpinBox(), QSpinBox()
         for spin, value in ((self.days, conf["known_interval_days"]), (self.source_days, conf["source_known_interval_days"])):
@@ -692,7 +713,7 @@ class Settings(QDialog):
             showWarning("The folder for daily numbers doesn't exist:\n%s" % numbers)
             return
         field = self.source_field.currentText()
-        conf = cfg()
+        conf = settings.load(profile_settings_path())
         conf.update({
             "source_decks": {d: ("" if field == FIRST else field) for d in source},
             "managed_decks": managed,
@@ -707,7 +728,11 @@ class Settings(QDialog):
             "source_known_interval_days": self.source_days.value(),
             "run_automatically": self.auto.isChecked(),
         })
-        mw.addonManager.writeConfig(__name__, conf)
+        try:
+            settings.save(profile_settings_path(), conf)
+        except OSError as e:
+            showWarning("Couldn't save the settings:\n%s" % e.strerror)
+            return
         self.accept()
         reconcile()
 
@@ -938,7 +963,8 @@ def on_webview_menu(webview, menu):
         s_ord = pick_ord(note.mid, [conf["sentence_field"], "Sentence", "Expression"])
         if not is_managed(card) or l_ord is None or s_ord is None:
             return tooltip("This card has no Labels field for Waypoint to use, so nothing was changed.")
-        value, picked = labels.add_names(note.fields[l_ord], text, core.plain(note.fields[s_ord]))
+        value, picked = labels.add_names(note.fields[l_ord], text, core.plain(note.fields[s_ord]),
+                                         conf["bank_language"])
         if not picked:
             return tooltip("'%s' is not a word in this card's sentence." % text[:30])
         note.fields[l_ord] = value

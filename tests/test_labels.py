@@ -95,8 +95,8 @@ def test_definitions_are_kept_only_for_the_cards_unknown_word():
         "3": {"word": "saber", "lemma": "saber", "en": "to know"},                     # not this card's word
     }}
     out, rejected = labels.parse_definitions(data, targets)
-    assert out[1] == {"word": "banco", "lemma": "banco", "en": "bench", "es": "Asiento largo para varias personas."}
-    assert out[2]["es"] == "" and 3 not in out and rejected == 1
+    assert out[1] == {"word": "banco", "lemma": "banco", "en": "bench", "mono": "Asiento largo para varias personas."}
+    assert out[2]["mono"] == "" and 3 not in out and rejected == 1
 
 
 def test_bad_definitions_are_rejected():
@@ -169,6 +169,40 @@ def test_a_card_answered_itself_is_not_overridden_by_a_twin():
     wants = {1: {"labels"}, 2: {"labels"}}
     out, added = labels.share_answers({"labels": {"1": {"flaco": "NAME"}, "2": {}}}, sentences, wants)
     assert out["labels"] == {"1": {"flaco": "NAME"}, "2": {}} and added == 0
+
+
+# ── one set of files per language; French ───────────────────────────────────
+def test_each_language_has_its_own_files():
+    fr, es = labels.file_names("fr"), labels.file_names("es")
+    assert fr["to_label"] == "waypoint_to_label-fr.json" and fr["answers"] == "waypoint_labels-fr.json"
+    assert fr["imported"] == "waypoint_labels-fr.imported.json"
+    assert not set(fr.values()) & set(es.values())
+    assert labels.build_export([], {}, "fr", 5)["answers_file"] == "waypoint_labels-fr.json"
+
+
+def test_the_definition_in_the_language_learned_is_read_from_mono_the_code_or_es():
+    targets = {1: "avocat", 2: "avocat", 3: "avocat"}
+    data = {"definitions": {
+        "1": {"word": "avocat", "lemma": "avocat", "en": "lawyer", "mono": "Personne qui défend en justice."},
+        "2": {"word": "avocat", "lemma": "avocat", "en": "lawyer", "fr": "Personne qui défend en justice."},
+        "3": {"word": "avocat", "lemma": "avocat", "en": "lawyer", "es": "Personne qui défend en justice."}}}
+    out, rejected = labels.parse_definitions(data, targets, "fr")
+    assert rejected == 0 and {out[i]["mono"] for i in (1, 2, 3)} == {"Personne qui défend en justice."}
+
+
+def test_french_label_goes_on_the_word_not_on_the_shortened_form_before_it():
+    sentences = {1: "L'avocat mange l'avocat, dis-moi."}
+    out, rejected, _ = labels.parse_answers(
+        {"labels": {"1": {"avocat": "avocat#lawyer", "moi": "NAME", "oiseau": "NAME"}}}, sentences, "fr")
+    assert out[1] == "avocat=avocat#lawyer; moi=NAME" and rejected == 1
+    # the same answer is refused for a language that doesn't split the token
+    out, rejected, _ = labels.parse_answers({"labels": {"1": {"avocat": "avocat#lawyer"}}}, sentences, "es")
+    assert out[1] == "" and rejected == 1
+
+
+def test_french_name_marked_by_hand_leaves_the_article_out():
+    value, picked = labels.add_names("", "l'Italie", "Je vais dans l'Italie du Nord.", "fr")
+    assert picked == ["italie"] and value == "italie=NAME"
 
 
 if __name__ == "__main__":

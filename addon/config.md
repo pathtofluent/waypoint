@@ -1,4 +1,6 @@
-The easy way to change these is **Tools > Waypoint > Settings**.
+The easy way to change these is **Tools > PathToFluent Waypoint > Settings**.
+
+Anki keeps one copy of this configuration for every profile. What the Settings window saves is kept for the open profile only, in `settings.json` in that profile's `waypoint` folder, and wins over the values here. That covers the decks, the sentence field, the frequency list, the subtitle bank, the language, the two folders, what new cards show, the two intervals and automatic running. Everything else on this page is shared by all profiles.
 
 **source_decks**: decks that feed the known lists and are never sorted. Give each deck's exact name and the field holding the sentence, e.g. `{"Assimil Spanish": "Front"}`. An empty field name means the first field.
 
@@ -20,11 +22,11 @@ The easy way to change these is **Tools > Waypoint > Settings**.
 
 **subtitle_bank_folder**: full path to a folder of subtitle files (.srt, .vtt, .ass, .txt). Re-indexed automatically when its contents change.
 
-**bank_language**: the language kept by Tools > PathToFluent Waypoint > Add subtitles to the bank (es, en, fr, pt, it, de).
+**bank_language**: the language of the profile (es, en, fr, pt, it, de). It decides which subtitle files "Add subtitles to the bank" keeps, how sentences are split into words (French has its own rule), the names of the hand-off files, and the defaults for the next setting and the dictionary.
 
-**filler_words**: hesitation and reaction sounds that are not words to learn ("mm", "uh", "eh"). They never count as unknown, and a card made only of them, names and numbers is cleared. Longer spellings are covered automatically ("mm" also matches "mmmm"), as is written laughter ("jajaja"). The list suits Spanish; change it for another language, where "ja" or "um" may be a real word.
+**filler_words**: hesitation and reaction sounds that are not words to learn ("mm", "uh", "eh"). They never count as unknown, and a card made only of them, names and numbers is cleared. Longer spellings are covered automatically ("mm" also matches "mmmm"), as is written laughter ("jajaja", "hahaha"). The list here suits Spanish. Left unchanged, a French profile uses a French list instead ("euh", "hein", "ben"), because "je" is a laugh in Spanish and a word in French. For another language, edit it: "ja" or "um" may be a real word.
 
-**labels_folder**: folder for the labels hand-off (see the README). Blank turns labelling off. Set it in Settings with the Browse button.
+**labels_folder**: folder for the labels hand-off (see the README). The files there carry the language's code (`waypoint_to_label-fr.json`), so profiles in different languages can share one folder. Blank turns labelling off. Set it in Settings with the Browse button.
 
 **labels_batch_size**: how many cards are offered for labelling at a time.
 
@@ -36,7 +38,7 @@ The easy way to change these is **Tools > Waypoint > Settings**.
 
 **card_mode**: what the back of new cards shows, "bilingual" or "monolingual". Set it in Settings.
 
-**dictionary_url / dictionary_name**: where the Dictionary Link points; `{lemma}` is replaced by the word's dictionary form. Empty url = no link.
+**dictionary_url / dictionary_name**: where the Dictionary Link points; `{lemma}` is replaced by the word's dictionary form. Empty url = no link. Left at RAE, a French profile links to Wiktionnaire instead.
 
 **lemma_field / definition_field / definition_mono_field / dictionary_field**: field names for definitions.
 

@@ -46,9 +46,9 @@ Waypoint keeps everything in that one `waypoint` folder and uses no database. If
 Waypoint tracks words by spelling, so on its own it can't tell that "Juan" is a name or that "banco" the bench and "banco" the bank are different things to learn. The labels hand-off fixes that, and it is entirely optional: Waypoint sorts the same way without it.
 
 1. In Settings, choose a **Labels hand-off folder**. Any folder you like.
-2. Each time Waypoint runs it writes `waypoint_to_label.json` there: the next cards worth checking, most useful first, plus `HOW-TO-LABEL.md` explaining the format.
-3. Something fills in `waypoint_labels.json` in the same folder. That can be you, a script, or an AI assistant pointed at the folder and told to follow `HOW-TO-LABEL.md`.
-4. The next time Waypoint runs it reads the answers, stores them in each card's `Labels` field, tags the card `waypoint_labelled`, and re-sorts. The answers file is renamed to `waypoint_labels.imported.json`.
+2. Each time Waypoint runs it writes `waypoint_to_label-<language>.json` there (for French, `waypoint_to_label-fr.json`): the next cards worth checking, most useful first, plus `HOW-TO-LABEL.md` explaining the format.
+3. Something fills in `waypoint_labels-<language>.json` in the same folder. That can be you, a script, or an AI assistant pointed at the folder and told to follow `HOW-TO-LABEL.md`.
+4. The next time Waypoint runs it reads the answers, stores them in each card's `Labels` field, tags the card `waypoint_labelled`, and re-sorts. The answers file is renamed to `waypoint_labels-<language>.imported.json`.
 
 The same hand-off carries a **usefulness rating** from 1 to 5 for each sentence, judged against a goal you can set (`usefulness_goal`; by default, everyday conversation at an educated adult's level). It is stored as a tag, `waypoint_useful_1` to `waypoint_useful_5`, and added to the card's score with its own weight (`usefulness_weight`, 0.25 by default; the other two factors weigh 1.0 each). At that setting the gap between a 1 and a 5 is about the same as the gap between the 1,000th and the 10,000th most common word, so a rating can reorder cards whose words are similarly common but won't lift a rare word over a common one. Unrated cards count as the middle of the scale. Counting can't see that a common line is a throwaway exclamation or that a rare one is a perfect everyday phrase; a rating can.
 
@@ -71,6 +71,12 @@ Waypoint only accepts a label for a word that is in the sentence, in the form `w
 
 Choose a "Daily numbers folder" in Settings and Waypoint keeps one line per day in `waypoint_stats.json` there: known words, words being learned, known sentences, cards studied, cards ready and cards waiting. Running again the same day replaces that day's line. It is a plain file for any tool that wants to show progress over time; [PathToFluent Logbook](https://github.com/pathtofluent/logbook) reads it. Leave the setting blank and nothing is written.
 
+## More than one language
+
+Keep each language in its own Anki profile. Waypoint's settings belong to the profile: open each one, choose its decks and set "Language of this profile" in Settings. Each profile then has its own known words, subtitle bank and frequency list, and its own files in the hand-off folder, so two profiles can share that folder and the daily numbers file.
+
+Spanish and French are the two languages in regular use. French has its own rule for splitting words ("j'ai" is je + ai, "dis-moi" is dis + moi). Other languages are read one written token at a time.
+
 ## Install and set up
 
 1. Download **[pathtofluent_waypoint.ankiaddon](https://github.com/pathtofluent/waypoint/raw/main/download/pathtofluent_waypoint.ankiaddon)**.
@@ -86,6 +92,12 @@ python3 tests/test_core.py     # scoring tests
 python3 tests/test_gather.py   # subtitle gathering tests
 python3 tests/test_labels.py   # labels hand-off tests
 python3 tests/test_daily.py    # daily numbers file tests
+python3 tests/test_settings.py # per-profile settings tests
+```
+
+`tests/check_anki_side.py` runs the add-on against temporary collections using the Python inside Anki; the command is at the top of the file.
+
+```
 python3 tools/build.py         # writes download/pathtofluent_waypoint.ankiaddon
 ```
 

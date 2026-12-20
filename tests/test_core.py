@@ -158,6 +158,71 @@ def test_without_a_filler_list_sounds_are_words():
     assert p["unknown_field"][43] == "mmm"
 
 
+# ── French ──────────────────────────────────────────────────────────────────
+FR_FILLERS = core.filler_set(["euh", "hein", "ben", "bah", "ah", "ha"])
+
+
+def fr(sentence, **kw):
+    return core.keys(sentence, lang="fr", **kw)
+
+
+def test_french_shortened_words_are_split_and_given_their_full_form():
+    assert fr("J'ai dit qu'il n'est pas là.") == ["je", "ai", "dit", "que", "il", "ne", "est", "pas", "là"]
+    assert fr("Je l’ai vu, s'il te plaît.") == ["je", "l'", "ai", "vu", "s'", "il", "te", "plaît"]
+    assert fr("Lorsqu'on va jusqu'à la mer.") == ["lorsque", "on", "va", "jusque", "à", "la", "mer"]
+
+
+def test_french_pronouns_hyphened_to_a_verb_are_separate_words():
+    assert fr("Dis-moi, a-t-il faim ?") == ["dis", "moi", "a", "il", "faim"]
+    assert fr("Qu'est-ce que c'est ?") == ["que", "est", "ce", "que", "ce", "est"]
+    assert fr("Va-t'en, donne-le-moi.") == ["va", "te", "en", "donne", "le", "moi"]
+
+
+def test_french_compounds_stay_one_word():
+    assert fr("C'est peut-être aujourd'hui, cet après-midi.") == \
+        ["ce", "est", "peut-être", "aujourd'hui", "cet", "après-midi"]
+    assert fr("D'accord, quelqu'un a un rendez-vous, c'est-à-dire là-bas.") == \
+        ["d'accord", "quelqu'un", "a", "un", "rendez-vous", "c'est-à-dire", "là-bas"]
+    assert fr("aujourd’hui") == fr("aujourd'hui")
+
+
+def test_french_name_after_a_shortened_word_is_a_name_even_at_the_start():
+    assert fr("L'Italie est belle.") == ["l'", core.NAME, "est", "belle"]
+    assert fr("Je vais voir Marie.") == ["je", "vais", "voir", core.NAME]
+
+
+def test_french_je_is_a_word_and_french_sounds_are_not():
+    assert fr("Euh, je sais pas, hein. Ha ha ha !", fillers=FR_FILLERS) == \
+        [core.FILLER, "je", "sais", "pas", core.FILLER, core.FILLER, core.FILLER, core.FILLER]
+    assert fr("Hahaha, je ris.", fillers=FR_FILLERS)[0] == core.FILLER
+
+
+def test_french_label_for_the_token_as_written_or_for_a_piece():
+    assert fr("Il voit l'avocat.", labels={"avocat": "avocat#lawyer"}) == ["il", "voit", "l'", "avocat#lawyer"]
+    assert fr("Il voit Jean-Luc.", labels={"jean-luc": core.NAME}) == ["il", "voit", core.NAME]
+
+
+def test_other_languages_are_not_split():
+    assert core.keys("J'ai dit dis-moi") == ["j'ai", "dit", "dis-moi"]
+    assert core.keys("J'ai dit dis-moi", lang="es") == ["j'ai", "dit", "dis-moi"]
+
+
+def test_french_one_unknown_card_is_ready_once_the_small_words_are_known():
+    conf = dict(CONF, bank_language="fr")
+    seed = [card(1, "source", "J'ai une maison.", 2, 30), card(2, "source", "Il est là.", 2, 30)]
+    p = core.analyse(seed + [card(10, "managed", "Qu'est-il ?"), card(11, "managed", "Il a une maison, l'homme.")],
+                     conf)
+    assert [(cid, word) for _, cid, word in p["ready"]] == [(10, "que")]     # que is the only unknown
+    assert p["hold"] == [11]                                                  # l' and homme: two unknowns
+    assert "je" in p["lists"]["known_words"] and "j'ai" not in p["lists"]["known_words"]
+
+
+def test_bank_index_is_rebuilt_when_the_profile_becomes_french_and_not_for_spanish():
+    with tempfile.TemporaryDirectory() as d:
+        assert core.Bank.signature(d) == core.Bank.signature(d, lang="es")
+        assert core.Bank.signature(d) != core.Bank.signature(d, lang="fr")
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0
