@@ -179,6 +179,7 @@ French profile. Known words: je, ai, une, maison, il, est, là, ce, le, chat.
 - When done, update: status, the stage checkboxes, "Decisions made", and the log.
 
 ## 13. Log
+- 2026-12-20: 0.8.1. "Add subtitles to the bank" no longer skips a long file whose first 60,000 bytes end inside an accented letter. Tested: one new test, and the owner's French drive from the command line (212 of 212 files kept; 210 before). Not tested: the menu item inside Anki.
 - 2026-12-20: Staging-to-main move: the owner answered the three questions (known at 21 days, one main deck, leftovers deleted). Not specced or built; held until episode study begins, about the end of March 2027.
 - 2026-12-20: 0.8.0. Stage 6: settings per profile, hand-off files per language, French word splitting, French sounds and dictionary (rules 44-52). Tested: the counting and file handling; the Anki side against temporary collections made with Anki's own library, French and Spanish sharing one hand-off folder (examples 10-14 pass). Not tested: the Settings window, and anything in the owner's real profiles.
 - 2026-11-28: Two ideas recorded for later: choosing a card for a word so the others teaching it are retired, and moving cards from a staging deck to the main deck. Not specced or built.

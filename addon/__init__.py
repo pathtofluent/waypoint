@@ -25,7 +25,7 @@ from aqt.utils import askUser, openFolder, showInfo, showWarning, tooltip
 
 from . import core, daily, gather, labels, layout, settings
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 HELD, CLEARED, KNOWN, LEARN_NOW = "waypoint_held", "waypoint_cleared", "waypoint_known", "waypoint_learn_now"
 LABELLED = "waypoint_labelled"
 MODE_BI, MODE_MONO = "waypoint_bilingual", "waypoint_monolingual"   # which definition a card shows
