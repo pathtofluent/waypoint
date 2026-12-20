@@ -19,7 +19,12 @@ DEFAULT_EXTS = (".srt", ".vtt", ".ass", ".ssa")
 def read_start(path, limit=60000):
     with open(path, "rb") as f:
         data = f.read(limit)
-    for enc in ("utf-8-sig", "utf-16", "cp1252"):
+    for cut in range(4):                             # the limit may fall inside a multi-byte character
+        try:
+            return data[:len(data) - cut].decode("utf-8-sig")
+        except UnicodeDecodeError:
+            continue
+    for enc in ("utf-16", "cp1252"):
         try:
             return data.decode(enc)
         except (UnicodeDecodeError, UnicodeError):

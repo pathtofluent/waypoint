@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fixed: "Add subtitles to the bank" skipped some long subtitle files as "language couldn't be identified". Only the start of a file is read to tell its language, and when that cut fell in the middle of an accented letter the text was misread. Found on two French files out of 212.
+
 ## 0.8.0 (2026-12-20)
 French, and one set of settings per Anki profile.
 

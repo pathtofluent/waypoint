@@ -99,6 +99,17 @@ def test_keep_all_and_other_language():
         assert len(gather.scan(src, bank, lang="fr")["to_copy"]) == 1
 
 
+def test_long_utf8_file_cut_inside_a_character():
+    # 59,999 one-byte characters, then "é" straddling the 60,000-byte reading limit
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "long.srt")
+        line = "je ne suis pas sûr que tu aies raison, mais on va le faire\n"
+        body = (line * 1100)[:59999]
+        with open(p, "wb") as f:
+            f.write((body + "é" + line * 5).encode("utf-8"))
+        assert gather.language_of(p) == "fr"
+
+
 def test_inside_guard():
     assert gather.inside("/a/bank/x", "/a/bank") and not gather.inside("/a/other", "/a/bank")
 
