@@ -41,8 +41,14 @@ def parse_labels(text):
     return out
 
 
-LAUGH = re.compile(r"a?(?:ja){2,}j?|(?:je){2,}j?|(?:ji){2,}j?|(?:jo){2,}j?|(?:ju){2,}j?"
-                   r"|a?(?:ha){2,}h?|(?:he){2,}h?|(?:hé){2,}|(?:hi){2,}h?|(?:ho){2,}h?")
+LAUGH_J = r"a?(?:ja){2,}j?|(?:je){2,}j?|(?:ji){2,}j?|(?:jo){2,}j?|(?:ju){2,}j?"
+LAUGH_H = r"a?(?:ha){2,}h?|(?:he){2,}h?|(?:hé){2,}|(?:hi){2,}h?|(?:ho){2,}h?"
+LAUGH = re.compile(LAUGH_J + "|" + LAUGH_H)
+LAUGH_H_ONLY = re.compile(LAUGH_H)
+# German: every noun is written with a capital, so a capital says nothing about names; and "ja" is a word,
+# so "jaja" is two of them, not laughter.
+CAPITALISED_NOUNS = frozenset(["de"])
+J_IS_NOT_LAUGHTER = frozenset(["de"])
 
 
 def _squash(word):
@@ -54,12 +60,13 @@ def filler_set(words):
     return frozenset(_squash(w.strip().lower()) for w in (words or ()) if w and w.strip())
 
 
-def is_filler(low, fillers):
+def is_filler(low, fillers, lang=None):
     """A hesitation or reaction sound ('mmm', 'uhh', 'jajaja'), not a word to learn."""
     if not fillers:
         return False
     short = _squash(low)
-    return (short in fillers and (len(short) > 1 or len(low) > 1)) or bool(LAUGH.fullmatch(low))
+    laugh = LAUGH_H_ONLY if lang in J_IS_NOT_LAUGHTER else LAUGH
+    return (short in fillers and (len(short) > 1 or len(low) > 1)) or bool(laugh.fullmatch(low))
 
 
 # ── French: one written token can hold several words ───────────────────────
@@ -129,11 +136,13 @@ def keys(sentence, freq=None, labels=None, names=None, fillers=None, lang=None):
                 out.append(NAME)
             elif surface[0].isdigit():
                 out.append(NUM)
-            elif is_filler(low, fillers):
+            elif is_filler(low, fillers, lang):
                 out.append(FILLER)
-            elif surface[0].isupper() and not (surface.isupper() and len(surface) > 1) and (i or not at_start):
+            elif surface[0].isupper() and not (surface.isupper() and len(surface) > 1) and (i or not at_start) \
+                    and lang not in CAPITALISED_NOUNS:
                 out.append(NAME)   # capitalised mid-sentence. A capital that opens a sentence proves nothing,
                                    # so an opening name counts as a word until names.txt or a label says otherwise.
+                                   # In German it proves nothing anywhere: names.txt and labels settle every name.
             else:
                 out.append(low)
     return out
@@ -259,11 +268,12 @@ class Bank:
     @staticmethod
     def signature(folder, names=None, fillers=None, lang=None):
         # INDEX_VERSION changes whenever the way sentences are read changes, so old indexes are rebuilt.
-        # A language with its own word-splitting rule is part of the signature; the others read as before.
+        # A language read by its own rules (French splitting, German capitals) is part of the signature;
+        # the others read as before.
         return "%s%s-v%d%s" % (folder_signature(folder),
                                hashlib.sha1(("|".join(sorted(names or ())) + "#" + "|".join(sorted(fillers or ())))
                                             .encode()).hexdigest()[:8], INDEX_VERSION,
-                               "-" + lang if lang in SPLITTERS else "")
+                               "-" + lang if lang in SPLITTERS or lang in CAPITALISED_NOUNS else "")
 
     @classmethod
     def load_or_build(cls, folder, index_path, freq=None, force=False, tick=None, names=None, fillers=None,

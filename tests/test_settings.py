@@ -49,6 +49,13 @@ def test_sounds_and_dictionary_follow_the_language_while_left_at_their_defaults(
     assert spanish["filler_words"] == DEFAULTS["filler_words"] and spanish["dictionary_name"] == "RAE"
 
 
+def test_a_german_profile_gets_german_sounds_and_a_german_dictionary():
+    conf = settings.merged(DEFAULTS, {}, {"bank_language": "de"})
+    assert "ja" not in conf["filler_words"] and "je" not in conf["filler_words"] and "eh" not in conf["filler_words"]
+    assert "ähm" in conf["filler_words"] and "tja" in conf["filler_words"]
+    assert conf["dictionary_name"] == "DWDS" and conf["dictionary_url"] == "https://www.dwds.de/wb/{lemma}"
+
+
 def test_a_list_or_dictionary_changed_by_hand_is_kept_whatever_the_language():
     shared = {"filler_words": ["mm"], "dictionary_url": "https://example.org/{lemma}", "dictionary_name": "Mine"}
     conf = settings.merged(DEFAULTS, shared, {"bank_language": "fr"})

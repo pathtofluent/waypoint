@@ -15,9 +15,12 @@ PROFILE_KEYS = ("source_decks", "managed_decks", "sentence_field", "frequency_li
 FILLERS = {
     "fr": ["ah", "oh", "eh", "euh", "heu", "hein", "hum", "hm", "mm", "bah", "ben", "beh", "pf", "ouf", "hé",
            "hep", "chut", "pst", "aïe", "ouille", "oups", "hop", "ha", "hi", "ho"],
+    "de": ["ah", "oh", "äh", "ähm", "öh", "öhm", "hm", "mhm", "mm", "hä", "ha", "he", "hi", "ho", "na",
+           "tja", "pst", "pf", "puh", "uff", "ups", "aua", "autsch"],
 }
 DICTIONARIES = {
     "fr": ("https://fr.wiktionary.org/wiki/{lemma}", "Wiktionnaire"),
+    "de": ("https://www.dwds.de/wb/{lemma}", "DWDS"),
 }
 _cache = {}
 

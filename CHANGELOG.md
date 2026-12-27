@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 (2026-12-27)
+German.
+
+- **Nouns are no longer taken for names in a German profile.** German writes every noun with a capital, and Waypoint treats a capitalised word inside a sentence as a name, so every German noun was being ignored. In a German profile a capital now proves nothing: a word is a name only if `names.txt` lists it or a label says so. A real name ("Peter", "Berlin") therefore counts as a word until it is labelled or listed.
+- "ja" and "je" are words in a German profile, and "jaja" is no longer read as laughter. Laughter spelt with h ("haha") still is.
+- A German profile uses a German list of sounds ("äh", "ähm", "hm", "tja", "na") and links to DWDS, unless you changed those settings.
+- Labelling instructions (`HOW-TO-LABEL.md`): the German file names, a note to label every real name in German, and how to give the dictionary form of a verb that splits ("ruft ... an" is `anrufen`).
+- A German profile's bank index rebuilds once on the next run. Spanish and French are read exactly as before.
+- **After updating:** nothing to do in the Spanish and French profiles. `HOW-TO-LABEL.md` in the hand-off folder is rewritten on the next run.
+
 ## 0.8.1 (2026-12-20)
 - Fixed: "Add subtitles to the bank" skipped some long subtitle files as "language couldn't be identified". Only the start of a file is read to tell its language, and when that cut fell in the middle of an accented letter the text was misread. Found on two French files out of 212.
 
@@ -82,3 +92,6 @@ French, and one set of settings per Anki profile.
 - Word splitting exists for French only. In Italian, Portuguese and German profiles a token such as "l'uomo" is one word.
 - French: a shortened word counted as its full form ("j'" as je) is not coloured on the card when it is the unknown word.
 - French: "l'" and "s'" are words of their own, apart from le, la, se and si.
+- German: a real name counts as a word to learn until it is labelled `NAME` or listed in `names.txt`.
+- German: the two halves of a verb that splits ("ruft ... an") are counted as two separate words, and a long compound noun as one word of its own.
+- German has not yet been run inside Anki or through the labelling hand-off.

@@ -223,6 +223,42 @@ def test_bank_index_is_rebuilt_when_the_profile_becomes_french_and_not_for_spani
         assert core.Bank.signature(d) != core.Bank.signature(d, lang="fr")
 
 
+# ── German ──────────────────────────────────────────────────────────────────
+DE_FILLERS = core.filler_set(["äh", "ähm", "hm", "na", "tja", "ha"])
+
+
+def de(sentence, **kw):
+    return core.keys(sentence, lang="de", **kw)
+
+
+def test_german_nouns_are_words_though_written_with_a_capital():
+    assert de("Der Mann gibt der Frau das Buch.") == ["der", "mann", "gibt", "der", "frau", "das", "buch"]
+    assert core.keys("Der Mann gibt der Frau das Buch.", lang="es").count(core.NAME) == 3    # the rule elsewhere
+
+
+def test_german_names_are_settled_by_the_names_file_or_a_label():
+    assert de("Ich habe Peter in Berlin gesehen.") == ["ich", "habe", "peter", "in", "berlin", "gesehen"]
+    assert de("Ich habe Peter in Berlin gesehen.", names={"peter"}, labels=core.parse_labels("Berlin=NAME")) == \
+        ["ich", "habe", core.NAME, "in", core.NAME, "gesehen"]
+
+
+def test_german_ja_and_je_are_words_and_german_sounds_are_not():
+    assert de("Ja, je mehr, desto besser. Jaja.", fillers=DE_FILLERS) == ["ja", "je", "mehr", "desto", "besser", "jaja"]
+    assert de("Ähm, tja, na gut. Hahaha!", fillers=DE_FILLERS) == [core.FILLER, core.FILLER, core.FILLER, "gut", core.FILLER]
+    assert core.is_filler("jajaja", DE_FILLERS) and not core.is_filler("jajaja", DE_FILLERS, "de")
+
+
+def test_german_one_unknown_noun_makes_a_card_ready():
+    seed = [card(i, "source", w, type=2, ivl=30) for i, w in enumerate(["ich", "habe", "den", "im", "gesehen", "garten"], 900)]
+    p = core.analyse(seed + [card(950, "managed", "Ich habe den Hund im Garten gesehen.")], dict(CONF, bank_language="de"))
+    assert ids(p["ready"]) == [950] and p["unknown_field"][950] == "hund"
+
+
+def test_bank_index_is_rebuilt_for_a_german_profile():
+    with tempfile.TemporaryDirectory() as d:
+        assert core.Bank.signature(d) != core.Bank.signature(d, lang="de")
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0

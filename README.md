@@ -75,7 +75,7 @@ Choose a "Daily numbers folder" in Settings and Waypoint keeps one line per day 
 
 Keep each language in its own Anki profile. Waypoint's settings belong to the profile: open each one, choose its decks and set "Language of this profile" in Settings. Each profile then has its own known words, subtitle bank and frequency list, and its own files in the hand-off folder, so two profiles can share that folder and the daily numbers file.
 
-Spanish and French are the two languages in regular use. French has its own rule for splitting words ("j'ai" is je + ai, "dis-moi" is dis + moi). Other languages are read one written token at a time.
+Spanish, French and German are the languages in regular use. French has its own rule for splitting words ("j'ai" is je + ai, "dis-moi" is dis + moi). German writes every noun with a capital, so in a German profile a capital letter never marks a name: names come from `names.txt` and from labels. Other languages are read one written token at a time.
 
 ## Install and set up
 

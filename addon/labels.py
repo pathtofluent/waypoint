@@ -41,7 +41,8 @@ Waypoint tracks words by their spelling. Two things spelling can't tell it:
 
 Each language has its own pair of files, named with the language's code: `waypoint_to_label-es.json`
 and `waypoint_labels-es.json` for Spanish, `waypoint_to_label-fr.json` and `waypoint_labels-fr.json`
-for French. The examples below are Spanish; the rules are the same for every language.
+for French, `waypoint_to_label-de.json` and `waypoint_labels-de.json` for German. The examples below
+are Spanish; the rules are the same for every language.
 
 `waypoint_to_label-<code>.json` lists cards to check. For each card, read the sentence and decide:
 
@@ -61,6 +62,9 @@ for French. The examples below are Spanish; the rules are the same for every lan
 - French: a shortened word and the word after it are two words. In "l'avocat", label `avocat`, not
   `l'avocat`. In "dis-moi", label `dis` or `moi`. A word listed in `unknown` as `je`, `que` or `ne`
   may be written `j'`, `qu'` or `n'` in the sentence.
+- German: every noun is written with a capital, so Waypoint cannot tell a name from a noun and counts
+  every word as a word. Label each real name `NAME` ("Peter", "Berlin", "Siemens"), wherever it stands
+  in the sentence. Leave ordinary nouns alone.
 
 ## Usefulness
 
@@ -87,6 +91,8 @@ word the card will teach. For that word, as it is used in this sentence, give:
 - `word`: the word exactly as it appears in `unknown`.
 - `lemma`: its dictionary form (the infinitive of a verb, the singular of a noun), so it can be
   looked up. For a set phrase, the phrase's usual dictionary form.
+  German: when the word is one half of a verb that splits ("ruft" or "an" in "Er ruft mich an"),
+  give the whole verb (`anrufen`) and define that. Give a noun without its article.
 - `en`: a short definition in English for THIS meaning. A gloss or a few words is ideal; add a brief
   note only if the form itself needs one ("you plural, informal").
 - `mono`: a short definition written in the language being learned, in plain words a learner at this

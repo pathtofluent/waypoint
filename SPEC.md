@@ -4,7 +4,7 @@ status: testing
 owner: PathToFluent
 type: Anki add-on
 created: 2026-11-21
-updated: 2026-12-20
+updated: 2026-12-27
 ---
 
 # Waypoint
@@ -73,6 +73,10 @@ When I study sentence cards made from Spanish TV subtitles, the next card should
 50. A capitalised word straight after a shortened form is a name even at the start of a sentence ("L'Italie").
 51. The sound list and the dictionary follow the profile's language while they are left at their built-in values: a French profile gets French sounds ("euh", "hein", "ben"; "je" is a word) and a link to Wiktionnaire. A list or dictionary changed by hand is kept.
 52. In the answers, the definition in the language being learned is given as `mono`. The language's own code and `es` (the name before 0.8.0) are still read.
+53. In a German profile a capital letter never marks a name, because every noun is written with one. A word is a name only if `names.txt` lists it or a label says so. In every other language a capitalised word inside a sentence is still taken for a name.
+54. In a German profile "ja" and "je" are words, and so is "jaja". Laughter is recognised only when spelt with h ("haha", "hihi").
+55. A German profile, while its sound list and dictionary are left at their built-in values, gets German sounds ("äh", "ähm", "hm", "tja", "na") and a link to DWDS.
+56. The labelling instructions tell whoever labels German cards to mark every real name `NAME`, and to give the whole verb as the dictionary form when the word is half of a verb that splits ("ruft ... an" is `anrufen`).
 
 ## 4. Examples
 Known words: no, lo, sé, vamos, a, la, casa. Learning words: quiero, ir.
@@ -144,6 +148,9 @@ French profile. Known words: je, ai, une, maison, il, est, là, ce, le, chat.
 | French: only pronouns after a verb are split at a hyphen | That hyphen is grammar, not spelling. Everything else hyphened is a dictionary word |
 | French dictionary link is Wiktionnaire | Its address takes the word as typed, accents included. Changeable in the config |
 | Sound list and dictionary follow the language only while untouched | A list someone edited is theirs. "je" in the Spanish list would otherwise delete the French word for "I" |
+| German: a capital never marks a name | Every noun has one, so the rule used elsewhere threw away every noun. The cost is that a real name counts as a word until it is labelled or listed, as a name that opens a sentence already does in every language |
+| German sounds include "tja" and "na" but not "eh" | The first two are reactions with nothing to learn. "eh" is an everyday adverb in German |
+| German dictionary link is DWDS | Free, and its address finds a noun typed in lower case, which is how Waypoint stores the dictionary form |
 | Drop sentences and chunks that occur once from the bank index | They carry no signal and are most of the size |
 
 ## 9. Open questions
@@ -162,6 +169,7 @@ French profile. Known words: je, ai, une, maison, il, est, là, ce, le, chat.
 - [x] **Stage 4:** The labels hand-off through a chosen folder (the add-on's side).
 - [ ] **Stage 5:** "New meaning" button on the card for manual override.
 - [x] **Stage 6:** French, and settings per Anki profile (rules 44-52).
+- [x] **Stage 7:** German (rules 53-56).
 - [ ] **Later:** set phrases treated as one unit; optional direct API labelling; choosing a card for a word, and moving cards from a staging deck to the main deck (see Open questions).
 
 ## 11. How to check it works
@@ -179,6 +187,7 @@ French profile. Known words: je, ai, une, maison, il, est, là, ce, le, chat.
 - When done, update: status, the stage checkboxes, "Decisions made", and the log.
 
 ## 13. Log
+- 2026-12-27: 0.9.0. Stage 7: German. A capital no longer marks a name, "ja" and "je" are words, German sounds and a DWDS link, German notes in the labelling instructions (rules 53-56). Tested: the counting and the settings, 80 tests in all, and the Anki-side check against temporary collections. Not tested: a German profile inside Anki, and German cards through the labelling hand-off.
 - 2026-12-20: 0.8.1. "Add subtitles to the bank" no longer skips a long file whose first 60,000 bytes end inside an accented letter. Tested: one new test, and the owner's French drive from the command line (212 of 212 files kept; 210 before). Not tested: the menu item inside Anki.
 - 2026-12-20: Staging-to-main move: the owner answered the three questions (known at 21 days, one main deck, leftovers deleted). Not specced or built; held until episode study begins, about the end of March 2027.
 - 2026-12-20: 0.8.0. Stage 6: settings per profile, hand-off files per language, French word splitting, French sounds and dictionary (rules 44-52). Tested: the counting and file handling; the Anki side against temporary collections made with Anki's own library, French and Spanish sharing one hand-off folder (examples 10-14 pass). Not tested: the Settings window, and anything in the owner's real profiles.
